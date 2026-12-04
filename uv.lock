@@ -201,7 +201,7 @@ requires-dist = [
     { name = "docstring-to-markdown", specifier = "<1" },
     { name = "jedi", specifier = ">=0.19.2,<0.21" },
     { name = "lsprotocol", specifier = ">=2023.0.1" },
-    { name = "pygls", specifier = ">=2.0.0,<3" },
+    { name = "pygls", specifier = ">=2.0.0,<4" },
     { name = "typing-extensions", marker = "python_full_version < '3.10'", specifier = ">=4.5.0,<5" },
 ]
 
