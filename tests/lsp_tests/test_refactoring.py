@@ -569,3 +569,48 @@ def test_lsp_code_action2() -> None:
             }
         )
         assert_that(actual, is_(None))
+
+
+@pytest.mark.parametrize(
+    "uri", ["inmemory://model/1", "untitled:Untitled-1", "file:///new_file.py"]
+)
+def test_refactoring_keeps_document_uri(uri: str) -> None:
+    """Edits use the uri that the client sent, whatever its scheme is."""
+    with session.LspSession() as ls_session:
+        ls_session.initialize()
+        ls_session.notify_did_open_text_document(
+            {
+                "textDocument": {
+                    "uri": uri,
+                    "languageId": "python",
+                    "version": 1,
+                    "text": "some_name = 1 + 2\nprint(some_name)\n",
+                }
+            }
+        )
+        renamed = ls_session.text_document_rename(
+            {
+                "textDocument": {"uri": uri},
+                "position": {"line": 0, "character": 0},
+                "newName": "other",
+            }
+        )
+        actions = ls_session.text_document_code_action(
+            {
+                "textDocument": {"uri": uri},
+                "range": {
+                    "start": {"line": 0, "character": 12},
+                    "end": {"line": 0, "character": 17},
+                },
+                "context": {"diagnostics": []},
+            }
+        )
+
+        edits = [renamed, *(action["edit"] for action in actions)]
+        assert len(edits) > 1
+        for edit in edits:
+            uris = [
+                change["textDocument"]["uri"]
+                for change in edit["documentChanges"]
+            ]
+            assert_that(uris, is_([uri]))

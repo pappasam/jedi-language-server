@@ -639,7 +639,7 @@ def rename(
     except RefactoringError:
         return None
     changes = text_edit_utils.lsp_document_changes(
-        server.workspace, refactoring
+        server.workspace, refactoring, document
     )
     return WorkspaceEdit(document_changes=changes) if changes else None
 
@@ -686,7 +686,7 @@ def code_action(
         inline_changes = []
     else:
         inline_changes = text_edit_utils.lsp_document_changes(
-            server.workspace, inline_refactoring
+            server.workspace, inline_refactoring, document
         )
     if inline_changes:
         code_actions.append(
@@ -710,7 +710,7 @@ def code_action(
         extract_variable_changes = []
     else:
         extract_variable_changes = text_edit_utils.lsp_document_changes(
-            server.workspace, extract_variable_refactoring
+            server.workspace, extract_variable_refactoring, document
         )
     if extract_variable_changes:
         code_actions.append(
@@ -734,7 +734,7 @@ def code_action(
         extract_function_changes = []
     else:
         extract_function_changes = text_edit_utils.lsp_document_changes(
-            server.workspace, extract_function_refactoring
+            server.workspace, extract_function_refactoring, document
         )
     if extract_function_changes:
         code_actions.append(

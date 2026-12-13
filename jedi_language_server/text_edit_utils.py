@@ -7,6 +7,7 @@ This module is a bridge between `jedi.Refactoring` and
 import ast
 import difflib
 from bisect import bisect_right
+from pathlib import Path
 from typing import Iterator, List, NamedTuple, Union
 
 from jedi.api.refactoring import ChangedFile, Refactoring
@@ -22,7 +23,7 @@ from lsprotocol.types import (
     TextDocumentEdit,
     TextEdit,
 )
-from pygls.workspace import Workspace
+from pygls.workspace import TextDocument, Workspace
 
 from . import notebook_utils
 
@@ -39,12 +40,15 @@ def is_valid_python(code: str) -> bool:
 def lsp_document_changes(
     workspace: Workspace,
     refactoring: Refactoring,
+    document: TextDocument,
 ) -> List[Union[TextDocumentEdit, RenameFile, CreateFile, DeleteFile]]:
     """Get lsp text document edits from Jedi refactoring.
 
     This is the main public function that you probably want
+
+    `document` is the document that the refactoring was requested for.
     """
-    converter = RefactoringConverter(workspace, refactoring)
+    converter = RefactoringConverter(workspace, refactoring, document)
     return [
         *converter.lsp_text_document_edits(),
         *converter.lsp_renames(),
@@ -54,9 +58,25 @@ def lsp_document_changes(
 class RefactoringConverter:
     """Convert jedi Refactoring objects into renaming machines."""
 
-    def __init__(self, workspace: Workspace, refactoring: Refactoring) -> None:
+    def __init__(
+        self,
+        workspace: Workspace,
+        refactoring: Refactoring,
+        document: TextDocument,
+    ) -> None:
         self.workspace = workspace
         self.refactoring = refactoring
+        self.document = document
+
+    def _uri(self, path: Path) -> str:
+        """Get the document uri for a path from Jedi.
+
+        Jedi only knows paths, so the uri of the requested document is reused.
+        It can have another scheme than "file", e.g. "untitled" or "inmemory".
+        """
+        if path == Path(self.document.path).absolute():
+            return self.document.uri
+        return path.as_uri()
 
     def lsp_renames(self) -> Iterator[RenameFile]:
         """Get all File rename operations."""
@@ -74,7 +94,7 @@ class RefactoringConverter:
         """Get all text document edits."""
         changed_files = self.refactoring.get_changed_files()
         for path, changed_file in changed_files.items():
-            uri = path.as_uri()
+            uri = self._uri(path)
             document = self.workspace.get_text_document(uri)
             notebook_mapper = notebook_utils.notebook_coordinate_mapper(
                 self.workspace, notebook_uri=uri
