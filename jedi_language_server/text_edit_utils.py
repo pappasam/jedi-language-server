@@ -21,6 +21,7 @@ from lsprotocol.types import (
     RenameFileOptions,
     TextDocumentEdit,
     TextEdit,
+    WorkspaceEdit,
 )
 from pygls.workspace import Workspace
 
@@ -100,6 +101,29 @@ class RefactoringConverter:
                     )
                 else:
                     yield text_document_edit
+
+
+def code_action_edit(
+    changes: List[Union[TextDocumentEdit, RenameFile, CreateFile, DeleteFile]],
+    supports_document_changes: bool,
+) -> WorkspaceEdit | None:
+    """Use versioned edits only when the client supports them."""
+    if not changes:
+        return None
+    if supports_document_changes:
+        return WorkspaceEdit(document_changes=changes)
+
+    # Never offer a partial refactoring if changes cannot represent it.
+    edits: dict[str, list[TextEdit]] = {}
+    for change in changes:
+        if not isinstance(change, TextDocumentEdit):
+            return None
+        document_edits = edits.setdefault(change.text_document.uri, [])
+        for edit in change.edits:
+            if not isinstance(edit, TextEdit):
+                return None
+            document_edits.append(edit)
+    return WorkspaceEdit(changes=edits)
 
 
 _OPCODES_CHANGE = {"replace", "delete", "insert"}
