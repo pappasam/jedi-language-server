@@ -676,6 +676,11 @@ def code_action(
     code_actions = []
     jedi_lines = jedi_utils.line_column(params.range.start)
     jedi_lines_extract = jedi_utils.line_column_range(params.range)
+    supports_document_changes = get_capability(
+        server.client_capabilities,
+        "workspace.workspace_edit.document_changes",
+        False,
+    )
 
     try:
         if params.range.start.line != params.range.end.line:
@@ -688,14 +693,15 @@ def code_action(
         inline_changes = text_edit_utils.lsp_document_changes(
             server.workspace, inline_refactoring
         )
-    if inline_changes:
+    edit = text_edit_utils.code_action_edit(
+        inline_changes, supports_document_changes
+    )
+    if edit:
         code_actions.append(
             CodeAction(
                 title="Inline variable",
                 kind=CodeActionKind.RefactorInline,
-                edit=WorkspaceEdit(
-                    document_changes=inline_changes,
-                ),
+                edit=edit,
             )
         )
 
@@ -712,14 +718,15 @@ def code_action(
         extract_variable_changes = text_edit_utils.lsp_document_changes(
             server.workspace, extract_variable_refactoring
         )
-    if extract_variable_changes:
+    edit = text_edit_utils.code_action_edit(
+        extract_variable_changes, supports_document_changes
+    )
+    if edit:
         code_actions.append(
             CodeAction(
                 title=f"Extract expression into variable '{extract_var}'",
                 kind=CodeActionKind.RefactorExtract,
-                edit=WorkspaceEdit(
-                    document_changes=extract_variable_changes,
-                ),
+                edit=edit,
             )
         )
 
@@ -736,14 +743,15 @@ def code_action(
         extract_function_changes = text_edit_utils.lsp_document_changes(
             server.workspace, extract_function_refactoring
         )
-    if extract_function_changes:
+    edit = text_edit_utils.code_action_edit(
+        extract_function_changes, supports_document_changes
+    )
+    if edit:
         code_actions.append(
             CodeAction(
                 title=f"Extract expression into function '{extract_func}'",
                 kind=CodeActionKind.RefactorExtract,
-                edit=WorkspaceEdit(
-                    document_changes=extract_function_changes,
-                ),
+                edit=edit,
             )
         )
 

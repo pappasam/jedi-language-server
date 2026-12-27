@@ -7,6 +7,7 @@ from hamcrest import assert_that, is_
 
 from tests import TEST_DATA
 from tests.lsp_test_client import session
+from tests.lsp_test_client.defaults import VSCODE_DEFAULT_INITIALIZE
 from tests.lsp_test_client.utils import StringPattern, as_uri
 
 REFACTOR_TEST_ROOT = TEST_DATA / "refactoring"
@@ -461,6 +462,45 @@ def test_rename_module() -> None:
             ]
         }
         assert_that(actual, is_(expected))
+
+
+@pytest.mark.parametrize(
+    "capabilities",
+    [
+        {},
+        {"workspace": {"workspaceEdit": {}}},
+        {"workspace": {"workspaceEdit": {"documentChanges": False}}},
+    ],
+)
+def test_code_actions_without_document_changes(capabilities: dict) -> None:
+    """Inline and extract edits use changes unless the client opts in."""
+    with session.LspSession() as ls_session:
+        ls_session.initialize(
+            {**VSCODE_DEFAULT_INITIALIZE, "capabilities": capabilities}
+        )
+        uri = as_uri(REFACTOR_TEST_ROOT / "code_action_test1.py")
+        ls_session.notify_did_open_text_document(
+            {
+                "textDocument": {
+                    "uri": uri,
+                    "languageId": "python",
+                    "version": 2,
+                    "text": "value = 1 + 2\nprint(value)\n",
+                }
+            }
+        )
+        position = {"line": 1, "character": 7}
+        actions = ls_session.text_document_code_action(
+            {
+                "textDocument": {"uri": uri},
+                "range": {"start": position, "end": position},
+                "context": {"diagnostics": []},
+            }
+        )
+        assert len(actions) == 3
+        for action in actions:
+            assert "documentChanges" not in action["edit"]
+            assert action["edit"]["changes"][uri]
 
 
 def test_lsp_code_action() -> None:
